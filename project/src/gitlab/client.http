@@ -1,0 +1,20 @@
+@hostname = http://localhost
+@port = 3000
+@controller = gitlab
+@hostBase = {{hostname}}:{{port}}/api
+@host = {{hostBase}}/{{controller}}
+
+### hello world
+GET {{hostBase}}
+
+### Verificar
+POST {{host}}/verify
+Content-Type: application/json
+
+{
+  "projectId": "imolko/charts-z7"
+}
+
+### Guardar manifiestos de prueba
+POST {{host}}/manifests
+Content-Type: application/json
