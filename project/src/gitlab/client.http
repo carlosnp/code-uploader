@@ -15,6 +15,32 @@ Content-Type: application/json
   "projectId": "imolko/charts-z7"
 }
 
+### Probar la existencia de un archivo
+POST {{host}}/file-exists
+Content-Type: application/json
+
+{
+  "projectId": "imolko/charts-z7",
+  "branch": "master",
+  "filePath": "sentinel/mongo-chart/Chart.yaml"
+}
+
+### Guardar un manifiesto
+POST {{host}}/save-manifest
+Content-Type: application/json
+
+{
+  "manifest": {
+    "path": "test-manifest/manifesto.yaml",
+    "content": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: test-pod\n"
+  },
+  "repoInfo": {
+    "projectId": "imolko/charts-z7",
+    "branch": "master"
+  }
+}
+
+
 ### Guardar manifiestos de prueba
 POST {{host}}/manifests
 Content-Type: application/json

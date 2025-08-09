@@ -2,12 +2,19 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
-import { ManifestData, RepoInfo } from './models';
+import {
+  CommitAction,
+  HandlerErrorResult,
+  ManifestData,
+  Payload,
+  RepoInfo,
+} from './models';
 
 @Injectable()
 export class GitlabService {
   private readonly gitlabHost: string;
   private readonly gitlabToken: string;
+  private readonly baseURL = 'https://gitlab.com/api/v4/';
   /**
    * Servicio para interactuar con la API de GitLab.
    * Permite guardar manifiestos de infraestructura en un repositorio de GitLab.
@@ -21,7 +28,6 @@ export class GitlabService {
   ) {
     const token = this.configService.get<string>('GITLAB_ACCESS_TOKEN');
     const host = this.configService.get<string>('GITLAB_HOST');
-    console.log(token, host);
     if (!token) {
       throw new Error('El token de acceso de GitLab no está configurado.');
     }
@@ -36,37 +42,39 @@ export class GitlabService {
    * @returns booleano indicando si el proyecto existe o no
    * @throws Error si ocurre un error al verificar el proyecto.
    */
-  async verifyGitlab(projectId: string) {
+  async verifyGitlab(projectId: string): Promise<Payload> {
     const encodedProjectId = encodeURIComponent(projectId);
     const url = `projects/${encodedProjectId}`;
-    const baseURL = `${this.gitlabHost}/api/v4/`;
     try {
-      await this.httpService.axiosRef.request({
-        baseURL: baseURL,
+      const request = await this.httpService.axiosRef.request({
+        baseURL: this.baseURL,
         headers: {
           'Private-Token': this.gitlabToken,
         },
         url: url,
         method: 'get',
       });
-      return {
-        message: 'Si existe el repositorio',
+      const data = request.data as Record<string, unknown>;
+      console.log('Repositorio verificado:', data);
+      const result = {
         exist: true,
-        projectId: projectId,
-        url: url,
-      };
-    } catch (error) {
-      const handlerError = this.handlerError(error);
-      if ((error as AxiosError).response?.status === 404) {
-        return {
-          message: 'Ops! Ocurrio un error',
-          exist: false,
+        message: 'Si existe el repositorio',
+        data: {
           projectId: projectId,
           url: url,
-          error: handlerError,
-        };
-      }
-      throw error;
+        },
+        error: undefined,
+      };
+      return result;
+    } catch (error) {
+      const handlerError = this.handlerError(error);
+      const err = {
+        message: 'Ops! Ocurrio un error',
+        exist: false,
+        data: undefined,
+        error: handlerError,
+      };
+      return err;
     }
   }
   /**
@@ -78,56 +86,75 @@ export class GitlabService {
    * @param filePath archivo a verificar
    * @returns booleano indicando si el archivo existe o no
    */
-  private async fileExists(
+  async fileExists(
     projectId: string,
     branch: string,
     filePath: string,
-  ): Promise<boolean> {
+  ): Promise<Payload> {
     try {
+      const encodedProjectId = encodeURIComponent(projectId);
       const encodedPath = encodeURIComponent(filePath);
-      await this.httpService.axiosRef.get(
-        `projects/${projectId}/repository/files/${encodedPath}?ref=${branch}`,
-      );
-      return true;
+      const url = `projects/${encodedProjectId}/repository/files/${encodedPath}?ref=${branch}`;
+
+      const request = await this.httpService.axiosRef.request({
+        baseURL: this.baseURL,
+        headers: {
+          'Private-Token': this.gitlabToken,
+        },
+        url: url,
+        method: 'get',
+      });
+      const data = request.data as Record<string, unknown>;
+      console.log('Repositorio verificado:', data);
+      return { exist: true, data: data, error: undefined };
     } catch (error) {
-      if ((error as AxiosError).response?.status === 404) {
-        return false;
-      }
-      throw error;
+      const handlerError = this.handlerError(error);
+      return { exist: false, data: undefined, error: handlerError };
     }
   }
   /**
    * Crea un commit en el repositorio de GitLab.
-   * @param projectId id del proyecto en GitLab
-   * @param branch rama del proyecto en GitLab
-   * @param commitMessage mensaje del commit
-   * @param commitActions acciones a realizar en el commit (crear/actualizar archivos)
+   * @param {string} projectId id del proyecto en GitLab
+   * @param {string} branch rama del proyecto en GitLab
+   * @param {string} commitMessage mensaje del commit
+   * @param {CommitAction} commitAction acción del commit (crear o actualizar un archivo)
    * @throws Error si ocurre un error al crear el commit en GitLab.
    */
-  private async createCommit(
+  async createCommit(
     projectId: string,
     branch: string,
     commitMessage: string,
-    commitActions: any[],
-  ): Promise<void> {
+    commitAction: CommitAction,
+  ): Promise<Payload> {
     try {
-      await this.httpService.axiosRef.post(
-        `projects/${projectId}/repository/commits`,
-        {
-          branch: branch,
-          commit_message: commitMessage,
-          actions: commitActions,
+      const encodedProjectId = encodeURIComponent(projectId);
+      const url = `projects/${encodedProjectId}/repository/commits`;
+
+      const request = await this.httpService.axiosRef.request({
+        baseURL: this.baseURL,
+        headers: {
+          'Private-Token': this.gitlabToken,
         },
-      );
-      console.log(
-        '✅ Manifiestos guardados/actualizados exitosamente en GitLab.',
-      );
+        url: url,
+        method: 'post',
+        data: {
+          branch,
+          commit_message: commitMessage,
+          actions: [commitAction],
+        },
+      });
+      const data = request.data as Record<string, unknown>;
+      const message = `${commitAction.action}: ${commitAction.file_path}`;
+      // console.log('Repositorio verificado:', request.data);
+      return { message, data, error: undefined };
     } catch (error) {
-      console.error(
-        '❌ Error al crear el commit en GitLab:',
-        (error as AxiosError).response?.data,
-      );
-      throw new Error('No se pudo guardar los manifiestos en el repositorio.');
+      const handlerError = this.handlerError(error);
+      const err = {
+        message: 'Ops! Ocurrio un error',
+        data: undefined,
+        error: handlerError,
+      };
+      return err;
     }
   }
   /**
@@ -140,41 +167,74 @@ export class GitlabService {
    * @param repoInfo información del repositorio donde se guardarán los manifiestos
    * @returns void
    */
-  async saveManifests(
-    manifests: ManifestData[],
-    repoInfo: RepoInfo,
-  ): Promise<void> {
-    const commitActions: Array<{
-      action: 'create' | 'update';
-      file_path: string;
-      content: string;
-    }> = [];
-
+  async saveManifests(manifests: ManifestData[], repoInfo: RepoInfo) {
+    const verify = await this.verifyGitlab(repoInfo.projectId);
+    if (!verify.exist) {
+      return { data: null, error: verify.error };
+    }
     for (const manifest of manifests) {
-      const exists = await this.fileExists(
-        repoInfo.projectId,
-        repoInfo.branch,
-        manifest.path,
-      );
-
-      commitActions.push({
-        action: exists ? 'update' : 'create',
-        file_path: manifest.path,
-        content: manifest.content,
-      });
+      const result = await this.save(manifest, repoInfo);
+      if (result.error) {
+        console.error('Error al guardar el manifiesto:', result.error);
+      } else {
+        console.log('Manifiesto guardado exitosamente:', result.data);
+      }
     }
-
-    if (commitActions.length > 0) {
-      const commitMessage = 'feat: Sincronizar manifiestos de infraestructura';
-      await this.createCommit(
-        repoInfo.projectId,
-        repoInfo.branch,
-        commitMessage,
-        commitActions,
-      );
-    } else {
-      console.log('🔍 No hay manifiestos para guardar.');
+  }
+  /**
+   * Verifica el repositorio y guarda el manifiesto en el repositorio de GitLab.
+   * @param manifest manifiesto a guardar
+   * @param repoInfo información del repositorio donde se guardará el manifiesto
+   */
+  async saveManifest(
+    manifest: ManifestData,
+    repoInfo: RepoInfo,
+  ): Promise<Payload> {
+    const verify = await this.verifyGitlab(repoInfo.projectId);
+    if (!verify.exist) {
+      return { data: verify.data, error: verify.error };
     }
+    return this.save(manifest, repoInfo);
+  }
+  /**
+   * Guarda un manifiesto en el repositorio de GitLab.
+   * @param manifest manifiesto a guardar
+   * @param repoInfo información del repositorio donde se guardará el manifiesto
+   */
+  private async save(
+    manifest: ManifestData,
+    repoInfo: RepoInfo,
+  ): Promise<Payload> {
+    const verify = await this.verifyGitlab(repoInfo.projectId);
+    if (!verify.exist) {
+      return { data: undefined, error: verify.error };
+    }
+    const find = await this.fileExists(
+      repoInfo.projectId,
+      repoInfo.branch,
+      manifest.path,
+    );
+    console.log(' VERIFICAMOS SI EXISTE', find);
+    const commitAction: CommitAction = {
+      action: find.exist ? 'update' : 'create',
+      file_path: manifest.path,
+      content: manifest.content,
+    };
+    const commitMessage = 'feat: Sincronizar manifiestos';
+    const create = await this.createCommit(
+      repoInfo.projectId,
+      repoInfo.branch,
+      commitMessage,
+      commitAction,
+    );
+    console.log(' VERIFICAMOS SI CREO EL COMMIT', create);
+    if (create.error) {
+      return { data: undefined, error: create.error };
+    }
+    return {
+      data: create.data,
+      error: undefined,
+    };
   }
   /**
    * Maneja los errores de las peticiones a la API de GitLab.
@@ -182,7 +242,7 @@ export class GitlabService {
    * @param error error lanzado por Axios
    * @returns objeto con información del error
    */
-  handlerError(error: any) {
+  handlerError(error: unknown): HandlerErrorResult {
     const axiosError = error as AxiosError;
     const code =
       typeof error === 'object' && error !== null && 'code' in error
@@ -190,7 +250,7 @@ export class GitlabService {
         : undefined;
     const message =
       typeof error === 'object' && error !== null && 'message' in error
-        ? (error as { message?: string }).message
+        ? ((error as { message?: string }).message ?? 'Unknown error')
         : 'Unknown error';
     const status = axiosError.status;
     if (axiosError.response) {

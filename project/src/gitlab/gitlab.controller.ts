@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { GitlabService } from './gitlab.service';
+import { SaveManifestDto } from './dto';
 
 @Controller('gitlab')
 export class GitlabController {
@@ -25,6 +26,27 @@ export class GitlabController {
   @Post('verify')
   async verifyGitlab(@Body('projectId') projectId: string) {
     return this.gitlabService.verifyGitlab(projectId);
+  }
+  /**
+   * Endpoint para verificar si un archivo existe en un proyecto de GitLab.
+   * @param body Contiene el id del proyecto, la rama y la ruta del archivo a verificar
+   * @returns booleano indicando si el archivo existe o no
+   */
+  @Post('file-exists')
+  async testFileExists(
+    @Body() body: { projectId: string; branch: string; filePath: string },
+  ) {
+    const { projectId, branch, filePath } = body;
+    return await this.gitlabService.fileExists(projectId, branch, filePath);
+  }
+  /**
+   * Endpoint para guardar un manifiesto en un repositorio de GitLab.
+   * @param body Contiene el manifiesto y la información del repositorio
+   * @returns Resultado de la operación de guardado
+   */
+  @Post('save-manifest')
+  async saveManifest(@Body() body: SaveManifestDto) {
+    return this.gitlabService.saveManifest(body.manifest, body.repoInfo);
   }
   /**
    * Endpoint para procesar y enviar manifiestos a GitLab.
