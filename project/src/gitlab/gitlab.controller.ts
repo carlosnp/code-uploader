@@ -72,12 +72,6 @@ export class GitlabController {
       branch: 'master',
     };
 
-    try {
-      await this.gitlabService.saveManifests(manifests, repoInfo);
-      return { message: 'Manifiestos procesados y enviados a GitLab.' };
-    } catch (error) {
-      console.error('Error al procesar los manifiestos:', error);
-      return { error: 'Ocurrió un error al procesar los manifiestos.' };
-    }
+    return await this.gitlabService.saveManifests(manifests, repoInfo);
   }
 }
