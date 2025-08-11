@@ -1,4 +1,4 @@
-import { HandlerErrorResult } from '../handler-error-result.model';
+import { HandlerErrorResult } from '../errors';
 import { CreateCommitData } from './create-commit.payload';
 
 export type ManifestType = CreateCommitData;

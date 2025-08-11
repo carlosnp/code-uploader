@@ -1,4 +1,4 @@
-import { HandlerErrorResult } from '../handler-error-result.model';
+import { HandlerErrorResult } from '../errors';
 
 /**
  * Data de la verificacion de un proyecto en gitlab

@@ -1,4 +1,4 @@
-import { HandlerErrorResult } from './handler-error-result.model';
+import { HandlerErrorResult } from '../errors';
 
 export interface Payload {
   data?: Record<string, unknown>;
