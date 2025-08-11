@@ -57,13 +57,13 @@ export class GitlabController {
   async createManifests() {
     const manifests = [
       {
-        path: 'test-project/manifesto-1.yaml',
-        content: 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: test-pod-1',
-      },
-      {
-        path: 'test-project/manifesto-2.yaml',
+        path: 'test-project/manifesto-3.yaml',
         content:
           'apiVersion: v1\nkind: Service\nmetadata:\n  name: test-service-1',
+      },
+      {
+        path: 'test-project/manifesto-1.yaml',
+        content: 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: test-pod-1',
       },
     ];
 
