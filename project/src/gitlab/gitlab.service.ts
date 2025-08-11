@@ -4,10 +4,12 @@ import { ConfigService } from '@nestjs/config';
 import { AxiosError } from 'axios';
 import {
   CommitAction,
+  CreateCommitPayload,
   FileExistsPayload,
   HandlerErrorResult,
   ManifestData,
-  Payload,
+  ManifestPayload,
+  ManifestType,
   RepoInfo,
   VerifyGitlabPayload,
 } from './models';
@@ -138,7 +140,7 @@ export class GitlabService {
     branch: string,
     commitMessage: string,
     commitAction: CommitAction,
-  ): Promise<Payload> {
+  ): Promise<CreateCommitPayload> {
     try {
       const encodedProjectId = encodeURIComponent(projectId);
       const url = `projects/${encodedProjectId}/repository/commits`;
@@ -159,7 +161,7 @@ export class GitlabService {
       const data = request.data as Record<string, unknown>;
       const message = `${commitAction.action}: ${commitAction.file_path}`;
       const result = {
-        commitId: data['id'],
+        commitId: data['id'] as string | number,
         commitMessage,
         project: projectId,
         branch,
@@ -167,7 +169,8 @@ export class GitlabService {
         filePath: commitAction.file_path,
       };
       // console.log('Repositorio verificado:', request.data);
-      return { message, data: result, error: undefined };
+      this.logger.log(message);
+      return { data: result, error: undefined };
     } catch (error) {
       const handlerError = this.handlerError(error);
       const err = {
@@ -175,6 +178,8 @@ export class GitlabService {
         data: undefined,
         error: handlerError,
       };
+      const message = `Ops! Ocurrio un error. ${handlerError.message}`;
+      this.logger.error(message);
       return err;
     }
   }
@@ -189,7 +194,7 @@ export class GitlabService {
    * @returns void
    */
   async saveManifests(manifests: ManifestData[], repoInfo: RepoInfo) {
-    const created: Record<string, unknown>[] = [];
+    const created: ManifestType[] = [];
     const errors: HandlerErrorResult[] = [];
     // Verificamos el repositorio una sola vez antes de procesar los manifiestos
     const verify = await this.verifyGitlab(repoInfo.projectId);
@@ -218,7 +223,7 @@ export class GitlabService {
   async saveManifest(
     manifest: ManifestData,
     repoInfo: RepoInfo,
-  ): Promise<Payload> {
+  ): Promise<ManifestPayload> {
     const verify = await this.verifyGitlab(repoInfo.projectId);
     if (!verify.exist) {
       return { data: undefined, error: verify.error };
@@ -233,7 +238,7 @@ export class GitlabService {
   private async save(
     manifest: ManifestData,
     repoInfo: RepoInfo,
-  ): Promise<Payload> {
+  ): Promise<ManifestPayload> {
     const verify = await this.verifyGitlab(repoInfo.projectId);
     if (!verify.exist) {
       return { data: undefined, error: verify.error };

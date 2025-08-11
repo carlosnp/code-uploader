@@ -3,7 +3,7 @@ import { HandlerErrorResult } from '../handler-error-result.model';
 /**
  * Data de la verificacion de un proyecto en gitlab
  */
-interface FileExistsData {
+export interface FileExistsData {
   fileName: string;
   filePath: string;
   branch: string;
