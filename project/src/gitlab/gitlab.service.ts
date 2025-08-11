@@ -17,7 +17,6 @@ import {
   FileExistsPayload,
   HandlerErrorResult,
   ManifestData,
-  ManifestType,
   RepoInfo,
   VerifyGitlabPayload,
 } from './models';
@@ -119,22 +118,21 @@ export class GitlabService {
    * @returns void
    */
   saveManifests(manifests: ManifestData[], repoInfo: RepoInfo) {
-    const chain = manifests.map((manifest) => this.save(manifest, repoInfo));
+    const actions = manifests.map((manifest) =>
+      this.getCommitAction(manifest, repoInfo),
+    );
+    const today = new Date();
+    const commitMessage = `Crear/Actualizar repositorio ${today.toISOString()}`;
     const result$ = this.verifyRepository(repoInfo.projectId).pipe(
-      switchMap(() => combineLatest(chain)),
-      map((results) => {
-        const created: ManifestType[] = [];
-        const errors: HandlerErrorResult[] = [];
-        results.forEach((result) => {
-          if (result.error) {
-            errors.push(result.error);
-          }
-          if (result.data) {
-            created.push(result.data);
-          }
-        });
-        return { created, errors };
-      }),
+      switchMap(() => combineLatest(actions)),
+      switchMap((actions) =>
+        this.doCommitGroup(
+          repoInfo.projectId,
+          repoInfo.branch,
+          commitMessage,
+          actions,
+        ),
+      ),
     );
     return firstValueFrom(result$);
   }
@@ -237,7 +235,6 @@ export class GitlabService {
     };
     const result$ = this.httpService.post(url, data, requestConfig).pipe(
       map((response) => {
-        console.log('Do commit', response);
         const responseData = response.data as Record<string, unknown>;
         const message = `${commitAction.action}: ${commitAction.file_path}`;
         const result = {
@@ -262,19 +259,62 @@ export class GitlabService {
     return result$;
   }
   /**
+   * Crea un commit en el repositorio de GitLab para un grupo de archivos
+   * @param {string} projectId id del proyecto en GitLab
+   * @param {string} branch rama del proyecto en GitLab
+   * @param {string} commitMessage mensaje del commit
+   * @param {CommitAction} commitAction acción del commit (crear o actualizar un archivo)
+   * @throws Error si ocurre un error al crear el commit en GitLab.
+   */
+  private doCommitGroup(
+    projectId: string,
+    branch: string,
+    commitMessage: string,
+    commitActions: CommitAction[],
+  ) {
+    const encodedProjectId = encodeURIComponent(projectId);
+    const url = `projects/${encodedProjectId}/repository/commits`;
+    const requestConfig = { ...this.getConfig() };
+    const data = {
+      branch,
+      commit_message: commitMessage,
+      actions: commitActions,
+    };
+    const result$ = this.httpService.post(url, data, requestConfig).pipe(
+      map((response) => {
+        const responseData = response.data as Record<string, unknown>;
+        const result = {
+          commitId: responseData['id'] as string | number,
+          commitMessage,
+          project: projectId,
+          branch,
+          actions: commitActions,
+        };
+        this.logger.log(commitMessage);
+        return { data: result };
+      }),
+      catchError((error) => {
+        const handlerError = this.handlerError(error);
+        const err = { error: handlerError };
+        const message = `Ops! Ocurrio un error. ${handlerError.message}`;
+        this.logger.error(message);
+        return of(err);
+      }),
+    );
+    return result$;
+  }
+  /**
    * Guarda un manifiesto en el repositorio de GitLab.
    * @param manifest manifiesto a guardar
    * @param repoInfo información del repositorio donde se guardará el manifiesto
    */
   private save(manifest: ManifestData, repoInfo: RepoInfo) {
-    console.log('\n DATA A GUARDAR', manifest, repoInfo);
     const result$ = this.checkRepositoryFile(
       repoInfo.projectId,
       repoInfo.branch,
       manifest.path,
     ).pipe(
       map((res) => {
-        console.log('SAVE', res);
         const exist = res.exist;
         const commitAction: CommitAction = {
           action: exist ? 'update' : 'create',
@@ -297,6 +337,29 @@ export class GitlabService {
     return result$;
   }
   /**
+   * Obtiene la accion del commit
+   * @param manifest
+   * @param repoInfo
+   */
+  getCommitAction(manifest: ManifestData, repoInfo: RepoInfo) {
+    const result$ = this.checkRepositoryFile(
+      repoInfo.projectId,
+      repoInfo.branch,
+      manifest.path,
+    ).pipe(
+      map((res) => {
+        const exist = res.exist;
+        const commitAction: CommitAction = {
+          action: exist ? 'update' : 'create',
+          file_path: manifest.path,
+          content: manifest.content,
+        };
+        return commitAction;
+      }),
+    );
+    return result$;
+  }
+  /**
    * Maneja los errores de las peticiones a la API de GitLab.
    * Extrae información relevante del error para facilitar el diagnóstico.
    * @param error error lanzado por Axios
@@ -314,7 +377,6 @@ export class GitlabService {
         : 'Unknown error';
     const status = axiosError.status;
     if (axiosError.response) {
-      // console.log(Object.keys(axiosError.response));
       const status = axiosError.response?.status || 500;
       const data = axiosError.response.data;
       return {
