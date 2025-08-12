@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { GitlabService } from './gitlab.service';
-import { SaveManifestDto } from './dto';
+import { SaveManifestDto, SaveManifestsDto } from './dto';
 
 @Controller('gitlab')
 export class GitlabController {
@@ -42,7 +42,6 @@ export class GitlabController {
   /**
    * Endpoint para guardar un manifiesto en un repositorio de GitLab.
    * @param body Contiene el manifiesto y la información del repositorio
-   * @returns Resultado de la operación de guardado
    */
   @Post('save-manifest')
   async saveManifest(@Body() body: SaveManifestDto) {
@@ -51,27 +50,12 @@ export class GitlabController {
   /**
    * Endpoint para procesar y enviar manifiestos a GitLab.
    * Este endpoint es un ejemplo de cómo se pueden enviar manifiestos de infraestructura a un repositorio de GitLab.
-   * @returns Mensaje de éxito o error
    */
   @Post('manifests')
-  async createManifests() {
-    const manifests = [
-      {
-        path: 'test-project/manifesto-3.yaml',
-        content:
-          'apiVersion: v1\nkind: Service\nmetadata:\n  name: test-service-1',
-      },
-      {
-        path: 'test-project/manifesto-1.yaml',
-        content: 'apiVersion: v1\nkind: Pod\nmetadata:\n  name: test-pod-1',
-      },
-    ];
-
-    const repoInfo = {
-      projectId: 'imolko/charts-z7',
-      branch: 'master',
-    };
-
-    return await this.gitlabService.saveManifests(manifests, repoInfo);
+  async createManifests(@Body() body: SaveManifestsDto) {
+    return await this.gitlabService.saveManifests(
+      body.manifests,
+      body.repoInfo,
+    );
   }
 }

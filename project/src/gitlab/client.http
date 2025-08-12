@@ -31,7 +31,7 @@ Content-Type: application/json
 
 {
   "manifest": {
-    "path": "test-manifest/manifesto.yaml",
+    "path": "test-manifest/manifesto_1.yaml",
     "content": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: test-pod\n"
   },
   "repoInfo": {
@@ -40,7 +40,23 @@ Content-Type: application/json
   }
 }
 
-
 ### Guardar manifiestos de prueba
 POST {{host}}/manifests
 Content-Type: application/json
+
+{
+  "manifests": [
+    {
+      "path": "test-project/manifesto-3.yaml",
+      "content": "apiVersion: v1\nkind: Service\nmetadata:\n  name: test-service-1"
+    },
+    {
+      "path": "test-project/manifesto-4.yaml",
+      "content": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: test-pod-1"
+    }
+  ],
+  "repoInfo": {
+    "projectId": "imolko/charts-z7",
+    "branch": "master"
+  }
+}
