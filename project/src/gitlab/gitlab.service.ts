@@ -19,6 +19,9 @@ import {
   ManifestData,
   RepoInfo,
   VerifyGitlabPayload,
+  GitlabProject,
+  GitlabFileContent,
+  GitlabCommit,
 } from './models';
 
 @Injectable()
@@ -146,32 +149,34 @@ export class GitlabService {
     const url = `projects/${encodedProjectId}`;
     // Objeto de configuración para la petición
     const requestConfig = { ...this.getConfig() };
-    const result$ = this.httpService.get(url, requestConfig).pipe(
-      map((response) => {
-        const data = response.data as Record<string, unknown>;
-        const message = `Existe el repositorio ${projectId}`;
-        this.logger.log(message);
-        return {
-          exist: true,
-          data: {
-            id: data['id'] as string | number,
-            name: data['name'] as string,
-            project: projectId,
-          },
-        };
-      }),
-      catchError((error) => {
-        const handlerError = this.handlerError(error);
-        const message = `Ops! Ocurrio un error. ${handlerError.message}`;
-        this.logger.error(message);
-        const err = {
-          exist: false,
-          data: undefined,
-          error: handlerError,
-        };
-        return of(err);
-      }),
-    );
+    const result$ = this.httpService
+      .get<GitlabProject>(url, requestConfig)
+      .pipe(
+        map((response) => {
+          const data = response.data;
+          const message = `Existe el repositorio ${projectId}`;
+          this.logger.log(message);
+          return {
+            exist: true,
+            data: {
+              id: data.id,
+              name: data.name,
+              project: projectId,
+            },
+          };
+        }),
+        catchError((error) => {
+          const handlerError = this.handlerError(error);
+          const message = `Ops! Ocurrio un error. ${handlerError.message}`;
+          this.logger.error(message);
+          const err = {
+            exist: false,
+            data: undefined,
+            error: handlerError,
+          };
+          return of(err);
+        }),
+      );
     return result$;
   }
   /**
@@ -190,25 +195,27 @@ export class GitlabService {
     const encodedPath = encodeURIComponent(filePath);
     const url = `projects/${encodedProjectId}/repository/files/${encodedPath}?ref=${branch}`;
     const requestConfig = { ...this.getConfig() };
-    const result$ = this.httpService.get(url, requestConfig).pipe(
-      map((response) => {
-        const data = response.data as Record<string, unknown>;
-        const result = {
-          branch: data['ref'] as string,
-          fileName: data['file_name'] as string,
-          filePath: data['file_path'] as string,
-        };
-        const message = `Existe el archivo ${filePath}, en el repositorio ${projectId}`;
-        this.logger.log(message);
-        return { exist: true, data: result };
-      }),
-      catchError((error) => {
-        const handlerError = this.handlerError(error);
-        const message = `Ops! Ocurrio un error. ${handlerError.message}`;
-        this.logger.error(message);
-        return of({ exist: false, error: handlerError });
-      }),
-    );
+    const result$ = this.httpService
+      .get<GitlabFileContent>(url, requestConfig)
+      .pipe(
+        map((response) => {
+          const data = response.data;
+          const result = {
+            branch: data.ref,
+            fileName: data.file_name,
+            filePath: data.file_path,
+          };
+          const message = `Existe el archivo ${filePath}, en el repositorio ${projectId}`;
+          this.logger.log(message);
+          return { exist: true, data: result };
+        }),
+        catchError((error) => {
+          const handlerError = this.handlerError(error);
+          const message = `Ops! Ocurrio un error. ${handlerError.message}`;
+          this.logger.error(message);
+          return of({ exist: false, error: handlerError });
+        }),
+      );
     return result$;
   }
   /**
@@ -233,29 +240,31 @@ export class GitlabService {
       commit_message: commitMessage,
       actions: [commitAction],
     };
-    const result$ = this.httpService.post(url, data, requestConfig).pipe(
-      map((response) => {
-        const responseData = response.data as Record<string, unknown>;
-        const message = `${commitAction.action}: ${commitAction.file_path}`;
-        const result = {
-          commitId: responseData['id'] as string | number,
-          commitMessage,
-          project: projectId,
-          branch,
-          action: commitAction.action,
-          filePath: commitAction.file_path,
-        };
-        this.logger.log(message);
-        return { data: result };
-      }),
-      catchError((error) => {
-        const handlerError = this.handlerError(error);
-        const err = { error: handlerError };
-        const message = `Ops! Ocurrio un error. ${handlerError.message}`;
-        this.logger.error(message);
-        return of(err);
-      }),
-    );
+    const result$ = this.httpService
+      .post<GitlabCommit>(url, data, requestConfig)
+      .pipe(
+        map((response) => {
+          const data = response.data;
+          const message = `${commitAction.action}: ${commitAction.file_path}`;
+          const result = {
+            commitId: data.id,
+            commitMessage,
+            project: projectId,
+            branch,
+            action: commitAction.action,
+            filePath: commitAction.file_path,
+          };
+          this.logger.log(message);
+          return { data: result };
+        }),
+        catchError((error) => {
+          const handlerError = this.handlerError(error);
+          const err = { error: handlerError };
+          const message = `Ops! Ocurrio un error. ${handlerError.message}`;
+          this.logger.error(message);
+          return of(err);
+        }),
+      );
     return result$;
   }
   /**
@@ -280,27 +289,29 @@ export class GitlabService {
       commit_message: commitMessage,
       actions: commitActions,
     };
-    const result$ = this.httpService.post(url, data, requestConfig).pipe(
-      map((response) => {
-        const responseData = response.data as Record<string, unknown>;
-        const result = {
-          commitId: responseData['id'] as string | number,
-          commitMessage,
-          project: projectId,
-          branch,
-          actions: commitActions,
-        };
-        this.logger.log(commitMessage);
-        return { data: result };
-      }),
-      catchError((error) => {
-        const handlerError = this.handlerError(error);
-        const err = { error: handlerError };
-        const message = `Ops! Ocurrio un error. ${handlerError.message}`;
-        this.logger.error(message);
-        return of(err);
-      }),
-    );
+    const result$ = this.httpService
+      .post<GitlabCommit>(url, data, requestConfig)
+      .pipe(
+        map((response) => {
+          const responseData = response.data;
+          const result = {
+            commitId: responseData.id,
+            commitMessage,
+            project: projectId,
+            branch,
+            actions: commitActions,
+          };
+          this.logger.log(commitMessage);
+          return { data: result };
+        }),
+        catchError((error) => {
+          const handlerError = this.handlerError(error);
+          const err = { error: handlerError };
+          const message = `Ops! Ocurrio un error. ${handlerError.message}`;
+          this.logger.error(message);
+          return of(err);
+        }),
+      );
     return result$;
   }
   /**
@@ -378,7 +389,9 @@ export class GitlabService {
     const status = axiosError.status;
     if (axiosError.response) {
       const status = axiosError.response?.status || 500;
-      const data = axiosError.response.data;
+      const data = axiosError.response.data
+        ? (axiosError.response.data as Record<string, any>)
+        : {};
       return {
         code: code,
         message: message,
@@ -390,7 +403,7 @@ export class GitlabService {
       code: code,
       message: message,
       status: status,
-      data: null,
+      data: {},
     };
   }
 }
