@@ -157,7 +157,6 @@ export class GitlabService {
           const message = `Existe el repositorio ${projectId}`;
           this.logger.log(message);
           return {
-            exist: true,
             data: {
               id: data.id,
               name: data.name,
@@ -170,8 +169,6 @@ export class GitlabService {
           const message = `Ops! Ocurrio un error. ${handlerError.message}`;
           this.logger.error(message);
           const err = {
-            exist: false,
-            data: undefined,
             error: handlerError,
           };
           return of(err);
@@ -207,13 +204,13 @@ export class GitlabService {
           };
           const message = `Existe el archivo ${filePath}, en el repositorio ${projectId}`;
           this.logger.log(message);
-          return { exist: true, data: result };
+          return { data: result };
         }),
         catchError((error) => {
           const handlerError = this.handlerError(error);
           const message = `Ops! Ocurrio un error. ${handlerError.message}`;
           this.logger.error(message);
-          return of({ exist: false, error: handlerError });
+          return of({ error: handlerError });
         }),
       );
     return result$;
@@ -326,14 +323,16 @@ export class GitlabService {
       manifest.path,
     ).pipe(
       map((res) => {
-        const exist = res.exist;
+        const condition = res.data && !res.error;
+        const action = condition ? 'update' : 'create';
         const commitAction: CommitAction = {
-          action: exist ? 'update' : 'create',
+          action: action,
           file_path: manifest.path,
           content: manifest.content,
         };
-        const typeMsg = exist ? 'Actualizar' : 'Crear';
-        const commitMessage = `feat: ${typeMsg} manifiesto ${manifest.path}`;
+        const today = new Date();
+        const typeMsg = condition ? 'Actualizar' : 'Crear';
+        const commitMessage = `feat: ${typeMsg} manifiesto ${manifest.path}. ${today.toISOString()}`;
         return { commitAction, commitMessage };
       }),
       switchMap(({ commitMessage, commitAction }) =>
@@ -359,9 +358,9 @@ export class GitlabService {
       manifest.path,
     ).pipe(
       map((res) => {
-        const exist = res.exist;
+        const condition = res.data && !res.error;
         const commitAction: CommitAction = {
-          action: exist ? 'update' : 'create',
+          action: condition ? 'update' : 'create',
           file_path: manifest.path,
           content: manifest.content,
         };

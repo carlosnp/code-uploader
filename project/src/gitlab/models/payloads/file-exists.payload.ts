@@ -12,5 +12,4 @@ export interface FileExistsData {
 export interface FileExistsPayload {
   data?: FileExistsData;
   error?: HandlerErrorResult;
-  exist: boolean;
 }

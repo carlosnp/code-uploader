@@ -12,5 +12,4 @@ export interface VerifyGitlabData {
 export interface VerifyGitlabPayload {
   data?: VerifyGitlabData;
   error?: HandlerErrorResult;
-  exist: boolean;
 }
